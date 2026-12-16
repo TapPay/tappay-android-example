@@ -90,15 +90,17 @@ JSON string For example:
 5. Setup TPDCard with TPDForm. 
     ```Java
     TPDCard card = TPDCard.setup(TPDForm tpdForm)
-        .onSuccessCallback(new TPDCardGetPrimeSuccessCallback(){
+        .onSuccessCallback(new TPDCardGetPrimeSuccessCallback() {
             @Override
-            public void onSuccess(String prime, TPDCardInfo cardInfo) {
-            //get Prime succeeded. }
+            public void onSuccess(String prime, TPDCardInfoDto cardInfo, String cardIdentifier,
+                                  TPDMerchantReferenceInfoDto merchantReferenceInfo) {
+                //get Prime succeeded.
             }
-        ).onFailureCallback(new TPDGetPrimeFailureCallback(){
+        }).onFailureCallback(new TPDGetPrimeFailureCallback() {
             @Override
             public void onFailure(int status, String reportMsg) {
-            //get Prime failed. }
+                //get Prime failed.
+            }
         });
     ```
 
@@ -106,6 +108,66 @@ JSON string For example:
     ```Java
     card.getPrime();
     ```
+
+### Optional settings (SDK 3.15.0+)
+
+All settings below are optional; see [DirectPayExample](DirectPayExample) for a working demo.
+
+1. Mask the fields after they are valid and lose focus. Tapping a masked field clears it for re-entry; `getPrime()` still uses the real values.
+    ```Java
+    tpdForm.setIsMaskCreditCardNumber(true);
+    tpdForm.setMaskCreditCardNumberRange(6, 11); // optional, default keeps the first 6 and last 4 digits
+    tpdForm.setIsMaskExpirationDate(true);
+    tpdForm.setIsMaskCcv(true);
+    tpdForm.setIsMaskNameEn(true);
+    tpdForm.setIsMaskEmail(true);
+    tpdForm.setIsMaskPhoneNumber(true);
+    ```
+
+    | Field | Masked |
+    | --- | --- |
+    | Card number | `4242 42** **** 4242` |
+    | Expiration date | `** / **` |
+    | CCV | `***` |
+    | Name | `JANE DOE` → `J*** D**` |
+    | Email | `jane@example.com` → `j***@example.com` |
+    | Phone number | `912345678` → `912***678` |
+
+2. Country code. The field is a searchable dropdown with a built-in list, `886` selected by default.
+    ```Java
+    tpdForm.setDefaultCountryCode("852");
+    tpdForm.setCountryCodeList(Arrays.asList(
+            new TPDCountryCode("Taiwan", "886"),
+            new TPDCountryCode("Hong Kong", "852"),
+            new TPDCountryCode("Japan", "81")));
+    // or from JSON: [{"countryName":"Taiwan","countryCode":"886"}, ...]
+    tpdForm.setCountryCodeList(TPDCountryCode.fromJSONArray(jsonArray));
+
+    // type the digits directly, as before 3.15.0
+    tpdForm.setCountryCodeInputMode(TPDCountryCodeInputMode.INPUT);
+    ```
+
+3. Placeholder language: `TPDLanguage.SYSTEM` (default, follows the device), `EN` or `ZH_TW`.
+    ```Java
+    // for every form, call before the form is created
+    TPDSetup.setLanguage(TPDLanguage.ZH_TW);
+    // for one form, applied immediately
+    tpdForm.setLanguage(TPDLanguage.EN);
+    ```
+
+4. Disable system autofill (Android 8.0+).
+    ```Java
+    tpdForm.setIsDisableAutofill(true);
+    ```
+
+### Upgrading from 3.14.x
+
+No API was removed or renamed, but these defaults changed:
+
+- The country code field is a dropdown with `886` preselected. Call `setCountryCodeInputMode(TPDCountryCodeInputMode.INPUT)` to keep free input.
+- Placeholders show Traditional Chinese on zh-TW devices. Call `TPDSetup.setLanguage(TPDLanguage.EN)` to keep English.
+- Stricter validation: name allows letters, space, `.` `-` `'` (max 45); email max 40; country code + phone number max 15 digits; expired cards are invalid.
+- `getDueMonth()` always returns 2 digits, `getNameEn()` is trimmed, and `clearAll()` resets the country code to its default.
 
 ## 如需使用 RBA 相關功能
 - 若你是使用3.9.0 版本,直接使用tpdirect.aar 即可
@@ -892,15 +954,16 @@ order_number
 5. Setup TPDCardHolder with TPDCardholderForm. 
     ```Java
     TPDCardHolder tpdCardHolder = TPDCardHolder.setup(TPDCardholderForm tpdCardholderForm)
-        .onSuccessCallback(new TPDGetCardHolerPrimeSuccessCallback(){
+        .onSuccessCallback(new TPDGetCardHolerPrimeSuccessCallback() {
             @Override
-            public void onSuccess(String prime, TPDCardInfo cardInfo) {
-            //get Prime succeeded. }
+            public void onSuccess(String prime) {
+                //get Prime succeeded.
             }
-        ).onFailureCallback(new TPDGetCardHolderPrimeFailureCallback(){
+        }).onFailureCallback(new TPDGetCardHolderPrimeFailureCallback() {
             @Override
             public void onFailure(int status, String reportMsg) {
-            //get Prime failed. }
+                //get Prime failed.
+            }
         });
     ```
 
@@ -908,6 +971,30 @@ order_number
     ```Java
     tpdCardHolder.getPrime();
     ```
+
+### Optional settings (SDK 3.15.0+)
+
+TPDCardholderForm supports the same settings as TPDForm for the cardholder fields; see [Direct Pay optional settings](#optional-settings-sdk-3150) for details and [CardholderExample](CardholderExample) for a working demo.
+
+```Java
+// mask the fields after they are valid and lose focus
+tpdCardholderForm.setIsMaskNameEn(true);
+tpdCardholderForm.setIsMaskEmail(true);
+tpdCardholderForm.setIsMaskPhoneNumber(true);
+
+// country code: dropdown (default, 886) or INPUT
+tpdCardholderForm.setDefaultCountryCode("852");
+tpdCardholderForm.setCountryCodeList(countryCodeList);
+tpdCardholderForm.setCountryCodeInputMode(TPDCountryCodeInputMode.INPUT);
+
+// placeholder language: SYSTEM (default), EN or ZH_TW
+tpdCardholderForm.setLanguage(TPDLanguage.EN);
+
+// disable system autofill (Android 8.0+)
+tpdCardholderForm.setIsDisableAutofill(true);
+```
+
+The [3.14.x upgrade notes](#upgrading-from-314x) of Direct Pay also apply to TPDCardholderForm.
 
 #
 

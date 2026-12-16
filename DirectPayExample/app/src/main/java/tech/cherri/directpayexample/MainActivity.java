@@ -13,14 +13,20 @@ import androidx.core.content.ContextCompat;
 import androidx.appcompat.app.AppCompatActivity;
 import android.util.Log;
 import android.view.View;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import tech.cherri.tpdirect.api.TPDCard;
 import tech.cherri.tpdirect.api.TPDCcv;
 import tech.cherri.tpdirect.api.TPDCcvForm;
+import tech.cherri.tpdirect.api.TPDCountryCode;
+import tech.cherri.tpdirect.api.TPDCountryCodeInputMode;
 import tech.cherri.tpdirect.api.TPDForm;
+import tech.cherri.tpdirect.api.TPDLanguage;
 import tech.cherri.tpdirect.api.TPDSetup;
 import tech.cherri.tpdirect.callback.TPDCardGetPrimeSuccessCallback;
 import tech.cherri.tpdirect.callback.TPDCcvFormUpdateListener;
@@ -85,15 +91,11 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     @Override
     public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        switch (requestCode) {
-            case REQUEST_READ_PHONE_STATE:
-                if ((grantResults.length > 0) && (grantResults[0] == PackageManager.PERMISSION_GRANTED)) {
-                    Log.d(TAG, "PERMISSION_GRANTED");
-                }
-                startTapPaySetting();
-                break;
-            default:
-                break;
+        if (requestCode == REQUEST_READ_PHONE_STATE) {
+            if ((grantResults.length > 0) && (grantResults[0] == PackageManager.PERMISSION_GRANTED)) {
+                Log.d(TAG, "PERMISSION_GRANTED");
+            }
+            startTapPaySetting();
         }
     }
 
@@ -106,6 +108,50 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         // 2.Setup input form
         tpdForm = findViewById(R.id.tpdCardInputForm);
 
+        // Demo: switch the country code field between DROPDOWN and INPUT
+        Button btnCountryCodeModeToggle = findViewById(R.id.btnCountryCodeModeToggle);
+        btnCountryCodeModeToggle.setText("國碼 " + tpdForm.getCountryCodeInputMode().name());
+        btnCountryCodeModeToggle.setOnClickListener(v -> {
+            TPDCountryCodeInputMode next = tpdForm.getCountryCodeInputMode() == TPDCountryCodeInputMode.DROPDOWN
+                    ? TPDCountryCodeInputMode.INPUT : TPDCountryCodeInputMode.DROPDOWN;
+            tpdForm.setCountryCodeInputMode(next);
+            btnCountryCodeModeToggle.setText("國碼 " + next.name());
+        });
+
+        // Demo: choose the placeholder language: SYSTEM (default) / EN / ZH_TW
+        // To set a default language for every form, call TPDSetup.setLanguage(TPDLanguage) before creating the form.
+        Spinner spLanguage = findViewById(R.id.spLanguage);
+        TPDLanguage[] languages = {TPDLanguage.SYSTEM, TPDLanguage.EN, TPDLanguage.ZH_TW};
+        String[] languageLabels = new String[languages.length];
+        for (int i = 0; i < languages.length; i++) {
+            languageLabels[i] = "語系 " + languages[i].name();
+        }
+        ArrayAdapter<String> languageAdapter = new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_item, languageLabels);
+        languageAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spLanguage.setAdapter(languageAdapter);
+        spLanguage.setSelection(java.util.Arrays.asList(languages).indexOf(tpdForm.getLanguage()), false);
+        spLanguage.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                tpdForm.setLanguage(languages[position]);
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        });
+
+        // custom country code list and default value ; omit to use the built-in list and 886
+//        java.util.List<TPDCountryCode> countryCodes = new java.util.ArrayList<>();
+//        countryCodes.add(new TPDCountryCode().setCountryName("Taiwan (台灣)").setCountryCode("886"));
+//        countryCodes.add(new TPDCountryCode().setCountryName("Hong Kong (香港)").setCountryCode("852"));
+//        countryCodes.add(new TPDCountryCode().setCountryName("Japan (日本)").setCountryCode("81"));
+//        tpdForm.setCountryCodeList(countryCodes);
+//        tpdForm.setDefaultCountryCode("852");
+        // country code input mode : DROPDOWN (default) or INPUT (type the digits directly)
+//        tpdForm.setCountryCodeInputMode(TPDCountryCodeInputMode.INPUT);
+
         // Cardholder info
         // Enable name_en
         tpdForm.setNameEnColumn(true);
@@ -113,6 +159,17 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         tpdForm.setEmailColumn(true);
         // Enable country_code and phone_number
         tpdForm.setPhoneNumberColumn(true);
+
+        // mask the fields after they are valid and lose focus
+        tpdForm.setIsMaskCreditCardNumber(true);
+        tpdForm.setMaskCreditCardNumberRange(6, 11);
+        tpdForm.setIsMaskExpirationDate(true);
+        tpdForm.setIsMaskCcv(true);
+        tpdForm.setIsMaskNameEn(true);
+        tpdForm.setIsMaskEmail(true);
+        tpdForm.setIsMaskPhoneNumber(true);
+        // disable system autofill if required
+        tpdForm.setIsDisableAutofill(true);
 
         tpdForm.setTextErrorColor(Color.RED);
         tpdForm.setOnFormUpdateListener(new TPDFormUpdateListener() {
@@ -252,23 +309,21 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 
     @Override
     public void onClick(View view) {
-        switch (view.getId()) {
-            case R.id.btnGetDeviceId:
-                // GetFraudId for PayByToken
-                String deviceId = TPDSetup.getInstance(getApplicationContext()).getRbaDeviceId();
-                Toast.makeText(this, "DeviceId is:" + deviceId, Toast.LENGTH_SHORT).show();
-                break;
-            case R.id.btnPay:
-                // 4.Calling API for obtaining prime.
-                if (tpdCard != null) {
-                    tpdCard.getPrime();
-                }
-                break;
-            case R.id.btnGetCcvPrime:
-                if (tpdCard != null) {
-                    tpdCard.getPrime();
-                }
-                break;
+        // AGP 8+: R.id values are no longer constants, so switch/case cannot be used
+        int id = view.getId();
+        if (id == R.id.btnGetDeviceId) {
+            // GetFraudId for PayByToken
+            String deviceId = TPDSetup.getInstance(getApplicationContext()).getRbaDeviceId();
+            Toast.makeText(this, "DeviceId is:" + deviceId, Toast.LENGTH_SHORT).show();
+        } else if (id == R.id.btnPay) {
+            // 4.Calling API for obtaining prime.
+            if (tpdCard != null) {
+                tpdCard.getPrime();
+            }
+        } else if (id == R.id.btnGetCcvPrime) {
+            if (tpdCard != null) {
+                tpdCard.getPrime();
+            }
         }
 
     }

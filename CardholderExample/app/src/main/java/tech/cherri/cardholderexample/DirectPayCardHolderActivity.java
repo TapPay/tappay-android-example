@@ -7,14 +7,20 @@ import android.os.Bundle;
 import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
+import android.widget.Spinner;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 
 import tech.cherri.tpdirect.api.TPDCardHolder;
 import tech.cherri.tpdirect.api.TPDCardholderForm;
+import tech.cherri.tpdirect.api.TPDCountryCode;
+import tech.cherri.tpdirect.api.TPDCountryCodeInputMode;
+import tech.cherri.tpdirect.api.TPDLanguage;
 import tech.cherri.tpdirect.api.TPDSetup;
 import tech.cherri.tpdirect.callback.TPDGetCardHolderPrimeFailureCallback;
 import tech.cherri.tpdirect.callback.TPDGetCardHolerPrimeSuccessCallback;
@@ -51,6 +57,40 @@ public class DirectPayCardHolderActivity extends AppCompatActivity implements Vi
 
     private void setupView() {
         tpdCardholderForm = findViewById(R.id.tpdCardholderForm);
+        // Demo: switch the country code field between DROPDOWN and INPUT
+        Button btnCountryCodeModeToggle = findViewById(R.id.btnCountryCodeModeToggle);
+        btnCountryCodeModeToggle.setText("國碼 " + tpdCardholderForm.getCountryCodeInputMode().name());
+        btnCountryCodeModeToggle.setOnClickListener(v -> {
+            TPDCountryCodeInputMode next = tpdCardholderForm.getCountryCodeInputMode() == TPDCountryCodeInputMode.DROPDOWN
+                    ? TPDCountryCodeInputMode.INPUT : TPDCountryCodeInputMode.DROPDOWN;
+            tpdCardholderForm.setCountryCodeInputMode(next);
+            btnCountryCodeModeToggle.setText("國碼 " + next.name());
+        });
+
+        // Demo: choose the placeholder language: SYSTEM (default) / EN / ZH_TW
+        // To set a default language for every form, call TPDSetup.setLanguage(TPDLanguage) before creating the form.
+        Spinner spLanguage = findViewById(R.id.spLanguage);
+        TPDLanguage[] languages = {TPDLanguage.SYSTEM, TPDLanguage.EN, TPDLanguage.ZH_TW};
+        String[] languageLabels = new String[languages.length];
+        for (int i = 0; i < languages.length; i++) {
+            languageLabels[i] = "語系 " + languages[i].name();
+        }
+        ArrayAdapter<String> languageAdapter = new ArrayAdapter<>(this,
+                android.R.layout.simple_spinner_item, languageLabels);
+        languageAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spLanguage.setAdapter(languageAdapter);
+        spLanguage.setSelection(java.util.Arrays.asList(languages).indexOf(tpdCardholderForm.getLanguage()), false);
+        spLanguage.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                tpdCardholderForm.setLanguage(languages[position]);
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        });
+
         btnGetCardHolderPrime = findViewById(R.id.btnGetCardHolderPrime);
         btnGetCardHolderPrime.setOnClickListener(this);
         btnGetCardHolderPrime.setEnabled(false);
@@ -65,6 +105,23 @@ public class DirectPayCardHolderActivity extends AppCompatActivity implements Vi
 //        tpdCardholderForm.setEmailColumn(true);
         // (Option) Enable country code and phone number
 //        tpdCardholderForm.setPhoneNumberColumn(true);
+
+        // custom country code list and default value ; omit to use the built-in list and 886
+//        java.util.List<TPDCountryCode> countryCodes = new java.util.ArrayList<>();
+//        countryCodes.add(new TPDCountryCode().setCountryName("Taiwan (台灣)").setCountryCode("886"));
+//        countryCodes.add(new TPDCountryCode().setCountryName("Hong Kong (香港)").setCountryCode("852"));
+//        countryCodes.add(new TPDCountryCode().setCountryName("Japan (日本)").setCountryCode("81"));
+//        tpdCardholderForm.setCountryCodeList(countryCodes);
+//        tpdCardholderForm.setDefaultCountryCode("852");
+        // country code input mode : DROPDOWN (default) or INPUT (type the digits directly)
+//        tpdCardholderForm.setCountryCodeInputMode(TPDCountryCodeInputMode.INPUT);
+
+        // MAS 4.1.2.3.13 : mask the fields after they are valid and lose focus
+        tpdCardholderForm.setIsMaskNameEn(true);
+        tpdCardholderForm.setIsMaskEmail(true);
+        tpdCardholderForm.setIsMaskPhoneNumber(true);
+        // disable system autofill if required
+        tpdCardholderForm.setIsDisableAutofill(true);
     }
 
     private void setupListener() {
@@ -165,11 +222,10 @@ public class DirectPayCardHolderActivity extends AppCompatActivity implements Vi
 
     @Override
     public void onClick(View v) {
-        switch (v.getId()) {
-            case R.id.btnGetCardHolderPrime:
-                this.showLoadingDialog(this);
-                tpdCardHolder.getPrime();
-                break;
+        // AGP 8+: R.id values are no longer constants, so switch/case cannot be used
+        if (v.getId() == R.id.btnGetCardHolderPrime) {
+            this.showLoadingDialog(this);
+            tpdCardHolder.getPrime();
         }
     }
 
